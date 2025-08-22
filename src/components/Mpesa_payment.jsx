@@ -1,66 +1,100 @@
 import axios from 'axios'
-import React,{useState} from 'react'
+import React, { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 const Mpesa_payment = () => {
-  const{product}=useLocation().state ||{}
-// define the two state 
-const[phone,setPhone]=useState("")
-const[amount,setAmount]=useState("")
+  const location = useLocation();
+  const { product, cartItems } = location.state || {};
 
- //come up with three states for posting data 
-  const[loading,setLoading]=useState("")
-  const[success,setSuccess]=useState("")
-  const[error,setError]=useState("")
+  // Normalize: always use an array for items
+  const itemsToPayFor = cartItems || (product ? [product] : []);
 
-  // define the function of posting data 
-  const handlePayment=async(e)=>{
-    // prevent the broswer from refreshing 
-    e.preventDefault()
-    setLoading("Please wait")
+  // States
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState("");
+  const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
+
+  // Calculate total amount
+  const totalAmount = itemsToPayFor.reduce(
+    (sum, item) => sum + Number(item.price || item.product_cost), 
+    0
+  );
+
+  // Function to handle Mpesa payment
+  const handlePayment = async (e) => {
+    e.preventDefault();
+    setLoading("Please wait...");
     try {
-      // intialize a new envelope 
-      const formdata =new FormData()
-      formdata.append("phone",phone)
-      formdata.append("amount","1")
-      // post data using axios 
-      const response= await axios.post("https://iancharles.pythonanywhere.com/api/mpesa_payment",formdata)
-      setLoading("")
-      setSuccess(response.data.message)
-    } catch (error) {
-      setLoading("")
-      setError(error.message)
-      
-    }
+      const formdata = new FormData();
+      formdata.append("phone", phone);
+      formdata.append("amount", totalAmount);  // ✅ Use total cart amount
 
-  }
- // give path to image 
-  const imagepath="https://iancharles.pythonanywhere.com/static/images/"
+      const response = await axios.post(
+        "https://iancharles.pythonanywhere.com/api/mpesa_payment",
+        formdata
+      );
+
+      setLoading("");
+      setSuccess(response.data.message);
+    } catch (err) {
+      setLoading("");
+      setError(err.message);
+    }
+  };
+
+  const imagepath = "https://iancharles.pythonanywhere.com/static/images/";
 
   return (
     <div className='row justify-content-center mt-4'>
-      <h1>Make Payment-Lipa Na MPESA</h1>
-       {/* bind the variables  */}
-       <h3 className="text-warning">{loading}</h3>
-        <h3 className="text-success">{success}</h3>
-        <h3 className="text-danger">{error}</h3>
-      <div className='col-md-6 card shadow '>
-        <img src={imagepath+product.product_photo} alt=""  />
-        <h5 className='text-danger text-start'>{product.product_name}</h5>
-        <p className='text-start'>{product.product_description}</p>
-        <b className='text-warning text-start'>{product.product_cost}</b>
-        <form action="" onSubmit={handlePayment}>
-        <input type="number" placeholder='Enter phone(2547********)'className='form-control' onChange={(e)=>setPhone(e.target.value)} />
-        <input type="submit" value={"Make Payment"} className='form-control btn btn-success'  />
-        </form>
-    
-      
-        
+      <h1>Make Payment - Lipa Na MPESA</h1>
 
+      {/* Messages */}
+      <h3 className="text-warning">{loading}</h3>
+      <h3 className="text-success">{success}</h3>
+      <h3 className="text-danger">{error}</h3>
+
+      <div className='col-md-6 card shadow p-3'>
+        {itemsToPayFor.length === 0 ? (
+          <p>No items to pay for.</p>
+        ) : (
+          <>
+            {/* Show all items if from cart */}
+            {itemsToPayFor.map((item, idx) => (
+              <div key={idx} className="mb-3 border-bottom pb-2">
+                <img
+                  src={imagepath + (item.product_photo || item.image)}
+                  alt={item.name || item.product_name}
+                  style={{ width: "100%", maxHeight: "200px", objectFit: "cover" }}
+                />
+                <h5 className='text-danger'>
+                  {item.name || item.product_name}
+                </h5>
+                <p>{item.product_description}</p>
+                <b className='text-warning'>KSh {item.price || item.product_cost}</b>
+              </div>
+            ))}
+
+            {/* Payment Form */}
+            <h4 className="mt-3">Total Amount: KSh {totalAmount}</h4>
+            <form onSubmit={handlePayment}>
+              <input
+                type="number"
+                placeholder="Enter phone (2547********)"
+                className="form-control my-2"
+                onChange={(e) => setPhone(e.target.value)}
+              />
+              <input
+                type="submit"
+                value="Make Payment"
+                className="form-control btn btn-success"
+              />
+            </form>
+          </>
+        )}
       </div>
-    
     </div>
-  )
-}
+  );
+};
 
-export default Mpesa_payment
+export default Mpesa_payment;
